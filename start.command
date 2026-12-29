@@ -5,6 +5,9 @@ for d in /opt/homebrew/bin /usr/local/bin "$HOME/.local/bin"; do  # Homebrew and
   case ":$PATH:" in *":$d:"*) ;; *) PATH="$PATH:$d" ;; esac
 done
 export PATH
-stop() { echo; read -r -p "$1 Press Return to close." _; exit 1; }  # keep the window open, or the message is gone
+stop() { stty sane 2>/dev/null; echo; read -r -p "$1 Press Return to close." _; exit 1; }  # keep the window open, or the message is gone
 [ -x start.sh ] || ./install.sh || stop "The install did not finish: see above."  # install.sh writes start.sh last
-./start.sh "$@" || stop "Video Studio closed with an error: see above."
+# not the Terminal's own input: two ffmpeg at once sharing it leave the Return key dead (it types ^M)
+./start.sh "$@" < /dev/null; code=$?
+stty sane 2>/dev/null
+case $code in 0|130|143) ;; *) stop "Video Studio closed with an error: see above." ;; esac  # 130 and 143: closed on purpose (Ctrl+C, update.command)
