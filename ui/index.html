@@ -165,7 +165,9 @@
             <canvas id="ed-draw" aria-label="Desenho da nota"></canvas>
             <input type="range" id="ed-wipe" min="0" max="100" value="50" aria-label="Cortina entre as versões" title="Arraste: à esquerda a versão aberta, à direita a comparada" hidden>
           </div>
-          <div class="ed-frame ed-frame2" id="ed-frame2" hidden><video id="ed-video2" muted playsinline preload="auto"></video><span class="ed-cmp-l" id="ed-cmp-l"></span></div>
+          <span class="ed-cmp-l" id="ed-cmp-a"></span>
+          <div class="ed-frame ed-frame2" id="ed-frame2" hidden><video id="ed-video2" muted playsinline preload="auto"></video></div>
+          <span class="ed-cmp-l" id="ed-cmp-l"></span>
         </div>
       </div>
       <div class="ed-transport" role="toolbar" aria-label="Reprodução">
@@ -177,7 +179,7 @@
           <button type="button" class="ed-ib" data-k="End" aria-label="Fim" title="Fim (End)"><svg viewBox="0 0 24 24"><path class="f" d="M6 6l9 6-9 6z"/><path d="M18 5v14"/></svg></button>
         </div>
         <span id="ed-time" class="ed-time">00:00.00 · f 0</span>
-        <label class="ed-sel ed-rate-l"><span class="sr">Velocidade</span><select id="ed-rate" title="Velocidade (L acelera)"><option value="0.25">0,25×</option><option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+        <label class="ed-sel ed-rate-l"><span>Velocidade</span><select id="ed-rate" title="Velocidade (L acelera)"><option value="0.25">0,25×</option><option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
       </div>
       <div id="ed-sstrip" class="ed-sstrip" role="toolbar" aria-label="Quadros soltos do episódio"></div>
       <div id="ed-vsplit" class="ed-vsplit" role="separator" aria-orientation="vertical" aria-label="Largura do painel de notas" aria-valuemin="240" tabindex="0" title="Arraste para mudar a largura do painel. Duplo clique volta ao padrão."></div>

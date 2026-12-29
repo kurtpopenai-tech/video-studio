@@ -1046,7 +1046,7 @@ window.Editor = (() => {
   function cmpFill() {
     const s = q('#ed-cmp'), others = E.tl.videos.filter(v => v.path !== E.tl.video.path);
     s.innerHTML = `<option value="">Comparar…</option>` + others.map(v => `<option value="${esc(v.path)}"${v.path === cmp.tl?.video.path ? ' selected' : ''}>${esc(v.name)}</option>`).join('');
-    s.closest('label').hidden = !others.length;
+    s.closest('label').hidden = !others.length; q('#ed-cmp-a').textContent = E.tl.video.name;
     if (cmp.tl && !others.some(v => v.path === cmp.tl.video.path)) setCmp(null);
   }
   async function setCmp(path) {
