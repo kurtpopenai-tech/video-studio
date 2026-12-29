@@ -12,7 +12,7 @@ main() {  # a function: bash has read it all before the download replaces this f
   curl -fsSL "$URL" -o "$tmp/new.tgz" && tar tzf "$tmp/new.tgz" > /dev/null || stop "The download did not work, and nothing was changed. Check the internet and try again."
   holders() { lsof -ti "tcp:$PORT" -sTCP:LISTEN; }
   for pid in $(holders); do  # only Video Studio, never another program on the same port
-    case "$(ps -o command= -p "$pid")" in *app.py*) ;; *) stop "Another program uses port $PORT, so nothing was changed." ;; esac
+    case "$(ps -o command= -p "$pid")" in *app.py*|*"Video Studio.app/Contents/MacOS/"*) ;; *) stop "Another program uses port $PORT, so nothing was changed." ;; esac
   done
   for sig in TERM KILL; do  # a frozen copy ignores the first
     [ -z "$(holders)" ] && break
@@ -24,7 +24,7 @@ main() {  # a function: bash has read it all before the download replaces this f
   rm -rf "$tmp"
   echo "Updated. Opening Video Studio..."
   for app in "/Applications/Video Studio.app" "$HOME/Applications/Video Studio.app"; do
-    [ -d "$app" ] && /usr/bin/grep -qF "cd \"$(pwd -P)\"" "$app/Contents/MacOS/VideoStudio" 2>/dev/null && { open "$app"; echo "Done. You can close this window."; exit 0; }
+    [ -d "$app" ] && [ "$(cat "$app/Contents/Resources/folder.txt" 2>/dev/null)" = "$(pwd -P)" ] && { open "$app"; echo "Done. You can close this window."; exit 0; }
   done
   exec ./start.command "$@"
 }

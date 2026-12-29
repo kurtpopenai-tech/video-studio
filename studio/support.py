@@ -159,7 +159,8 @@ def close_frozen_app(port):
     pids = holders()
     for pid in pids:
         cwd = next((ln[1:] for ln in out("lsof", "-a", "-p", str(pid), "-d", "cwd", "-Fn").splitlines() if ln.startswith("n")), "")
-        if "app.py" not in out("ps", "-o", "command=", "-p", str(pid)) or os.path.realpath(cwd or "/") != os.path.realpath(config.ROOT): return False
+        name = out("ps", "-o", "command=", "-p", str(pid))
+        if not ("app.py" in name or "Video Studio.app/Contents/MacOS/" in name) or os.path.realpath(cwd or "/") != os.path.realpath(config.ROOT): return False
     for sig in (signal.SIGTERM, signal.SIGKILL):  # a stopped process ignores the first
         for pid in pids:
             try: os.kill(pid, sig)
