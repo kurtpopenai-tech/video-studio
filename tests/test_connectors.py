@@ -33,4 +33,19 @@ assert s._auto_perm("r1", "mcp__blender__execute_blender_code", {"code": "import
 assert s._auto_perm("r2", "Read", {"file_path": "a.txt"}) is True and sent[0]["response"]["response"]["behavior"] == "allow"
 s.pending["r3"] = {}
 assert s._auto_perm("r3", "Write", {"file_path": os.path.join(config.LOGS, ".claude", "settings.json")}) is False and len(sent) == 1  # hooks: the user decides
+
+# "Allow all in this conversation" in a review channel: the click also frees the open cards, but never deletes, code runners, hooks or questions
+automation.mode_get = lambda ch: {"mode": "review"}
+s = sessions.Claude(C, "fox"); sent = []; s._send = sent.append
+ask = {"w1": ("Write", {"file_path": "a.txt"}), "w2": ("Bash", {"command": "python make.py test ep"}), "w3": ("Bash", {"command": "rm -rf ep"}),
+       "w4": ("AskUserQuestion", {"questions": []}), "w5": ("Write", {"file_path": os.path.join(config.LOGS, ".claude", "settings.json")}),
+       "w6": ("mcp__blender__execute_blender_code", {"code": "import bpy"})}
+s.asked = dict(ask); s.pending = {k: v[1] for k, v in ask.items()}
+assert s._auto_perm("w1", *ask["w1"]) is False and not sent  # review asks for everything until the click
+s.answer("w1", True); s.trust_all()
+assert [m["response"]["request_id"] for m in sent] == ["w1", "w2"] and set(s.pending) == {"w3", "w4", "w5", "w6"}, sent
+s.pending["w7"] = {}
+assert s._auto_perm("w7", "Edit", {"file_path": "a.txt"}) is True
+s.reset(); assert not s.trust and not s.asked
+b = sessions.Claude(C | {"kind": "brand"}, "fox"); b.trust_all(); assert not b.trust  # a brand keeps its own allow-list
 print("CONNECTORS_OK")

@@ -1097,7 +1097,7 @@ window.Editor = (() => {
   const step = d => { video.pause(); video.currentTime = Math.max(0, Math.min(dur(), Math.round((now() + d) * fps()) / fps())); };
   function key(k, e = {}) {
     if (E.still && (k === 'ArrowLeft' || k === 'ArrowRight')) { if (!E.editing) goStill(E.stills[E.stills.indexOf(E.still) + (k === 'ArrowLeft' ? -1 : 1)]); return true; }
-    if (E.still && !['n', '?', 'Escape'].includes(k)) return false;
+    if (E.still && !['n', 'f', '?', 'Escape'].includes(k)) return false;
     if (k === ' ') { if (video.paused) { video.playbackRate = E.rate = +q('#ed-rate').value; video.play().catch(() => {}); } else video.pause(); }
     else if (k === 'k') video.pause();
     else if (k === 'l') { E.rate = video.paused ? 1 : Math.min(4, E.rate * 2); video.playbackRate = E.rate; video.play().catch(() => {}); }
@@ -1115,6 +1115,7 @@ window.Editor = (() => {
     else if (k === '-') TL().zoom(0.8);
     else if (k === '0') { TL().fit(); E.zoomed = false; }
     else if (k === 'Delete' || k === 'Backspace') { if (!TL().del()) msg('Selecione um efeito para tirar.'); }
+    else if (k === 'f') window.fullView(q('.ed-top'));
     else if (k === '?') q('#ed-keys').togglePopover();
     else if (k === 'Escape' && q('#ed-keys').matches(':popover-open')) return false;
     else if (k === 'Escape') { if (E.editing) closeForm(); else markIO(null, null); }
@@ -1137,6 +1138,7 @@ window.Editor = (() => {
     if (key(k, e)) e.preventDefault();
   });
   document.querySelectorAll('#editor [data-k]').forEach(b => b.onclick = () => key(b.dataset.k));
+  q('#ed-full').onclick = () => window.fullView(q('.ed-top'));
   q('#ed-ver').onchange = e => show(E.ch, E.slug, e.target.value);
   const split = q('#ed-split'), edEl = q('#editor');
   function tlHeight(h) {

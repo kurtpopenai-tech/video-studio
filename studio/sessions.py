@@ -191,6 +191,8 @@ class Claude:
         self.native = None      # the native_chat.Native of this conversation, the last one even after it ended; also the proc
         self.launching = False  # a message is on its way to a Claude that is not up yet
         self.proc, self.session_id, self.wlock, self.n = None, None, threading.Lock(), 0
+        self.trust = False  # "Allow all in this conversation" was clicked: until the app closes, never saved
+        self.asked = {}  # permission request id -> (tool, input) of the cards on screen, for trust_all
         self.pending = {}  # permission request id -> tool input, needed for the allow reply
         self.tasks = {}    # subagent task_id -> its Agent tool_use id (the node id in the UI)
         self.agents = set()
@@ -382,10 +384,11 @@ class Claude:
     def answer(self, rid, allow, answers=None):
         if self.native: return self.native.answer(rid, allow)
         inp = self.pending.pop(rid, None)
+        self.asked.pop(rid, None)
         if inp is None: return
         if answers: inp = inp | {"answers": answers}  # AskUserQuestion: {question text: chosen label(s)}
         r = {"behavior": "allow", "updatedInput": inp} if allow else \
-            {"behavior": "deny", "message": "O usuário negou no Video Studio."}
+            {"behavior": "deny", "message": config.L("O usuário negou no Video Studio.", "The user denied this in Video Studio.", "El usuario lo negó en Video Studio.")}
         self._send({"type": "control_response", "response": {"subtype": "success", "request_id": rid, "response": r}})
         self.emit(ev="perm_done", rid=rid, allow=allow, answers=answers)
 
@@ -446,13 +449,14 @@ class Claude:
 
     def _auto_perm(self, rid, tool, inp):
         """Mixed and auto channels answer Claude's permission asks themselves, except deletes, pushes and shutdowns: those
-        still wait for the user, and the phone is told. Auto also sends questions back to Claude. True = answered."""
+        still wait for the user, and the phone is told. Auto also sends questions back to Claude. A conversation where the
+        user clicked "Allow all in this conversation" follows the mixed rules, in any channel mode. True = answered."""
         if self.ch.get("kind") == "brand":
             if not self.brand_allows(tool, inp): return False
             self.answer(rid, True)
             return True
         mode = automation.mode_get(self.ch["id"])["mode"]
-        if mode == "review" or (self.ep or "").startswith("_"): return False
+        if not self.trust and (mode == "review" or (self.ep or "").startswith("_")): return False
         if tool == "AskUserQuestion":
             if mode != "auto": return False
             self.pending.pop(rid, None)
@@ -464,11 +468,20 @@ class Claude:
         writes_agent_file = tool in self.BRAND_WRITE and self.agent_file(inp.get("file_path"))
         if not writes_agent_file and not connectors.ALWAYS_ASK.match(tool or "") and not self.RISKY.search(json.dumps(inp, ensure_ascii=False)):
             self.answer(rid, True)
-            self.emit(ev="text", agent=None, text=config.L("Permitido pelo modo automático: ", "Allowed by automatic mode: ", "Permitido por el modo automático: ") + summarize(tool, inp))
+            self.emit(ev="text", agent=None, text=(config.L("Permitido nesta conversa: ", "Allowed in this conversation: ", "Permitido en esta conversación: ") if self.trust else
+                                                    config.L("Permitido pelo modo automático: ", "Allowed by automatic mode: ", "Permitido por el modo automático: ")) + summarize(tool, inp))
             return True
         if config.REMOTE and config.REMOTE.get("ntfy"):
             config.ntfy(config.REMOTE["ntfy"], config.L(f"{self.ch['name']} espera você: ", f"{self.ch['name']} waits for you: ", f"{self.ch['name']} te espera: ") + summarize(tool, inp)[:200], "default")
         return False
+
+    def trust_all(self):
+        """The user's click on one card: this one and the open ones that qualify go now, the next ones by _auto_perm."""
+        if self.ch.get("kind") == "brand" or self.is_native(): return  # these two answer by rules of their own
+        self.trust = True
+        for rid, (tool, inp) in list(self.asked.items()):
+            if rid in self.pending: self._auto_perm(rid, tool, inp)
+        self.asked.clear()
 
     def interrupt(self): self.native.interrupt() if self.native else self._control({"subtype": "interrupt"})
 
@@ -521,6 +534,7 @@ class Claude:
             self.native = None
             self.proc, self.session_id, self.cwd, self.fork, self.running = None, None, self.ch["cwd"], False, False
             self.pending.clear(); self.tasks.clear(); self.agents.clear(); self.shells.clear()
+            self.asked.clear(); self.trust = False
             bus.forget(self.key)
             self.emit(ev="reset")
 
@@ -629,6 +643,7 @@ class Claude:
                 if r.get("subtype") == "can_use_tool":
                     self.pending[m["request_id"]] = r.get("input", {})
                     if self._auto_perm(m["request_id"], r.get("tool_name"), r.get("input", {})): continue
+                    self.asked[m["request_id"]] = (r.get("tool_name"), r.get("input", {}))
                     self.emit(ev="perm", rid=m["request_id"], tool=r.get("tool_name"),
                               summary=summarize(r.get("tool_name"), r.get("input", {})),
                               input=r.get("input", {}), agent=self.tasks.get(r.get("agent_id")))

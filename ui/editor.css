@@ -20,6 +20,11 @@
 
 /* the side column: dragged width (--sidew, at most 60% of the editor), else the default; it gives way before the transport wraps */
 .ed-top { flex: 1; min-height: 0; display: grid; grid-template: "stage split side" 1fr "transport split side" auto / minmax(min-content, 1fr) 12px minmax(240px, min(var(--sidew, clamp(260px, 44cqw - 120px, 420px)), 60cqw)); gap: 8px 0; }
+/* full screen: picture, tools and transport; the notes column comes back while a note is being written */
+.ed-top:is(:fullscreen, .fill-win) { padding: 8px; background: var(--bg); }
+.ed-top.fill-win { display: grid; box-sizing: border-box; }
+.ed-top:is(:fullscreen, .fill-win):not(:has(#ed-form:not([hidden]))) { grid-template-columns: minmax(0, 1fr) 0 0; }
+.ed-top:is(:fullscreen, .fill-win):not(:has(#ed-form:not([hidden]))) :is(.ed-side, .ed-vsplit) { display: none; }
 .ed-stage { grid-area: stage; } .ed-transport { grid-area: transport; } .ed-side { grid-area: side; } .ed-vsplit { grid-area: split; }
 .ed-vsplit { cursor: col-resize; display: grid; place-items: center; touch-action: none; }
 .ed-vsplit::after { content: ""; width: 4px; height: 56px; border-radius: var(--r-xs); background: var(--border); }

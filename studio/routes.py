@@ -714,7 +714,9 @@ def s_say(body, s): s.say(body["text"])
 
 
 @route(SESSION, "/api/perm")
-def s_perm(body, s): s.answer(body["rid"], body["allow"], body.get("answers"))
+def s_perm(body, s):
+    s.answer(body["rid"], body["allow"], body.get("answers"))
+    if body["allow"] is True and body.get("trust") is True: s.trust_all()
 
 
 @route(SESSION, "/api/interrupt")

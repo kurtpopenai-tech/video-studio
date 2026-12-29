@@ -241,11 +241,11 @@ function workChip(st, html) {
 function askCard(st, p) {
   return `<div class="perm ask" data-rid="${p.rid}" data-k="${st.key}">
     ${(p.input?.questions || []).map((q, i) => `<div class="q" data-i="${i}" data-multi="${q.multiSelect ? 1 : ''}">
-      <p>${q.header ? `<span class="tag">${esc(q.header)}</span> ` : ''}<strong>${esc(q.question)}</strong>${q.multiSelect ? ' <em>(pode marcar várias)</em>' : ''}</p>
+      <p>${q.header ? `<span class="tag">${esc(q.header)}</span> ` : ''}<strong>${esc(q.question)}</strong>${q.multiSelect ? ` <em>${say('(pode marcar várias)')}</em>` : ''}</p>
       <div class="opts">${(q.options || []).map(o => `<button class="ghost opt" data-label="${esc(o.label)}"><b>${esc(o.label)}</b>${o.description ? `<small>${esc(o.description)}</small>` : ''}</button>`).join('')}</div>
-      <input class="other" placeholder="Outra resposta (opcional)">
+      <input class="other" placeholder="${say('Outra resposta (opcional)')}">
     </div>`).join('')}
-    <div class="row"><button class="primary" data-ask="1">Responder</button><button class="ghost" data-allow="0">Pular</button></div>
+    <div class="row"><button class="primary" data-ask="1">${say('Responder')}</button><button class="ghost" data-allow="0">${say('Pular')}</button></div>
     <span class="verdict"></span></div>`;
 }
 // what a tool call wants, in one plain pt-BR phrase: "rodar um comando: renderizar o teste"
@@ -256,32 +256,39 @@ const cut = (s, n = 90) => { s = String(s || '').trim().split('\n')[0]; return s
 const TOOL_WORD = { Bash: 'Comando', PowerShell: 'Comando', Read: 'Lendo', Edit: 'Editando', MultiEdit: 'Editando', Write: 'Escrevendo', Grep: 'Procurando', Glob: 'Procurando',
   WebSearch: 'Pesquisando', WebFetch: 'Abrindo página', Skill: 'Skill', Agent: 'Agente', Task: 'Agente', TodoWrite: 'Lista de tarefas', Monitor: 'Vigiando', ScheduleWakeup: 'Esperando' };
 const toolWord = t => TOOL_WORD[t] ? I18N.t(TOOL_WORD[t]) : t;
-function permWhat(p) {
+// the chat is outside the page translator's reach (it holds the user's and Claude's own words), so its cards translate themselves:
+// say('usar a skill {}', name) fills the translated sentence, and the name itself is never translated
+const say = (k, ...v) => I18N.t(k).replace(/\{\}/g, () => v.shift() ?? '');
+const fillPt = (k, ...v) => k.replace(/\{\}/g, () => v.shift() ?? '');
+function permWhat(p, T = fillPt) {
   const i = p.input || {}, t = p.tool || '', d = i.description && lc(cut(i.description));
   if (t === 'Bash' || t === 'PowerShell') {
-    if (/(^|[\s;&|(])(rm|del|erase|rmdir|rd|Remove-Item|ri)\s/i.test(i.command || '')) return 'apagar arquivos' + (d ? ': ' + d : '');
-    return 'rodar um comando: ' + (d || `“${cut(i.command, 70)}”`);
+    if (/(^|[\s;&|(])(rm|del|erase|rmdir|rd|Remove-Item|ri)\s/i.test(i.command || '')) return T('apagar arquivos') + (d ? ': ' + d : '');
+    return T('rodar um comando: {}', d || `“${cut(i.command, 70)}”`);
   }
   const f = fname(i.file_path || i.notebook_path);
   const known = {
-    Edit: `editar o arquivo ${f}`, MultiEdit: `editar o arquivo ${f}`, NotebookEdit: `editar o notebook ${f}`, Write: `escrever o arquivo ${f}`, Read: `ler o arquivo ${f}`,
-    Glob: 'procurar arquivos', Grep: `procurar “${cut(i.pattern, 40)}” nos arquivos`, WebSearch: `pesquisar na web: ${cut(i.query, 60)}`,
-    WebFetch: `abrir a página ${(String(i.url || '').match(/^\w+:\/\/([^/]+)/) || [])[1] || ''}`.trim(), Skill: `usar a skill ${i.skill || ''}`.trim(),
-    Agent: `criar um agente: ${d || 'ajudante'}`, Task: `criar um agente: ${d || 'ajudante'}`, ExitPlanMode: 'seguir com o plano que escreveu',
-    TaskStop: 'parar um processo em segundo plano', KillShell: 'parar um processo em segundo plano', KillBash: 'parar um processo em segundo plano',
+    Edit: T('editar o arquivo {}', f), MultiEdit: T('editar o arquivo {}', f), NotebookEdit: T('editar o notebook {}', f), Write: T('escrever o arquivo {}', f), Read: T('ler o arquivo {}', f),
+    Glob: T('procurar arquivos'), Grep: T('procurar “{}” nos arquivos', cut(i.pattern, 40)), WebSearch: T('pesquisar na web: {}', cut(i.query, 60)),
+    WebFetch: T('abrir a página {}', (String(i.url || '').match(/^\w+:\/\/([^/]+)/) || [])[1]).trim(), Skill: T('usar a skill {}', i.skill).trim(),
+    Agent: T('criar um agente: {}', d || T('ajudante')), Task: T('criar um agente: {}', d || T('ajudante')), ExitPlanMode: T('seguir com o plano que escreveu'),
+    TaskStop: T('parar um processo em segundo plano'), KillShell: T('parar um processo em segundo plano'), KillBash: T('parar um processo em segundo plano'),
   }[t];
   if (known) return known;
   const m = t.match(/^mcp__(.+?)__(.+)$/);  // mcp__elevenlabs__text_to_speech -> "usar text to speech (elevenlabs)"
-  return m ? `usar ${m[2].replace(/_/g, ' ')} (${m[1].replace(/^claude_ai_/, '').replace(/_/g, ' ')})` : `usar a ferramenta ${t}`;
+  return m ? T('usar {} ({})', m[2].replace(/_/g, ' '), m[1].replace(/^claude_ai_/, '').replace(/_/g, ' ')) : T('usar a ferramenta {}', t);
 }
-const permSay = (st, p) => `${st.nodes.get(p.agent)?.title ? `O agente “${st.nodes.get(p.agent).title}”` : `O ${aiName(st.ch.id)}`} quer ${permWhat(p)}`;
+const permSay = (st, p) => st.nodes.get(p.agent)?.title ? say('O agente “{}” quer {}', st.nodes.get(p.agent).title, permWhat(p, say)) : say('O {} quer {}', aiName(st.ch.id), permWhat(p, say));
+// one click instead of one per command; brands and native accounts answer by rules of their own
+const TRUST_TIP = 'O Claude segue sem perguntar nesta conversa, até você fechar o app. Apagar, enviar por git e desligar continuam perguntando.';
+const canTrust = st => st.ch.kind !== 'brand' && !isNative(provOf(st.ch.id));
 function permCard(st, p) {
   if (p.tool === 'AskUserQuestion') return askCard(st, p);
   const body = p.input?.command || JSON.stringify(p.input, null, 2);
   return `<div class="perm" data-rid="${p.rid}" data-k="${st.key}">
     <p>${esc(permSay(st, p))}</p>
-    <details class="perm-more"><summary>Detalhes</summary><p class="perm-tool">Ferramenta: ${esc(p.tool)}</p><pre>${esc(body)}</pre></details>
-    <div class="row"><button class="primary" data-allow="1">Permitir</button><button class="ghost" data-allow="0">Negar</button></div>
+    <details class="perm-more"><summary>${say('Detalhes')}</summary><p class="perm-tool">${esc(say('Ferramenta: {}', p.tool))}</p><pre>${esc(body)}</pre></details>
+    <div class="row"><button class="primary" data-allow="1">${say('Permitir')}</button><button class="ghost" data-allow="0">${say('Negar')}</button>${canTrust(st) ? `<button class="ghost" data-allow="1" data-trust="1" title="${esc(say(TRUST_TIP))}">${say('Permitir tudo nesta conversa')}</button>` : ''}</div>
     <span class="verdict"></span></div>`;
 }
 document.addEventListener('click', e => {
@@ -299,7 +306,7 @@ document.addEventListener('click', e => {
       if (other) got.push(other);
       if (got.length) answers[qs[d.dataset.i].question] = got.join(', ');
     });
-    if (!Object.keys(answers).length) return card.querySelector('.verdict').textContent = 'Escolha uma opção ou escreva uma resposta.';
+    if (!Object.keys(answers).length) return card.querySelector('.verdict').textContent = say('Escolha uma opção ou escreva uma resposta.');
     document.querySelectorAll(`.perm[data-rid="${rid}"] :is(button, input)`).forEach(x => x.disabled = true);
     return api('/api/perm', { rid, allow: true, answers }, st);
   }
@@ -307,7 +314,7 @@ document.addEventListener('click', e => {
   if (b) {
     const rid = b.closest('.perm').dataset.rid;
     document.querySelectorAll(`.perm[data-rid="${rid}"] button`).forEach(x => x.disabled = true);
-    return api('/api/perm', { rid, allow: b.dataset.allow === '1' }, S[b.closest('.perm').dataset.k]);
+    return api('/api/perm', { rid, allow: b.dataset.allow === '1', trust: b.dataset.trust === '1' }, S[b.closest('.perm').dataset.k]);
   }
 });
 
@@ -581,7 +588,7 @@ const H = {
     const p = st.perms[e.rid]; delete st.perms[e.rid];
     document.querySelectorAll(`.perm[data-rid="${e.rid}"]`).forEach(c => {
       c.classList.add('answered');
-      c.querySelector('.verdict').textContent = e.answers ? 'Resposta: ' + Object.values(e.answers).join(' · ') : e.allow ? 'Permitido' : c.classList.contains('ask') ? 'Pulada' : 'Negado';
+      c.querySelector('.verdict').textContent = e.answers ? say('Resposta: {}', Object.values(e.answers).join(' · ')) : say(e.allow ? 'Permitido' : c.classList.contains('ask') ? 'Pulada' : 'Negado');
     });
     if (!p) return;
     const n = nodeOf(st, p.agent);
@@ -1428,6 +1435,24 @@ function sumHtml(m) {
 // ---------- the overview player: a poster with one round play button, then a small bar (play/pause, scrubber, time, fullscreen) ----------
 const PLAY = '<svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>';
 const PAUSE = '<svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6v12M15.5 6v12"/></svg>';
+// the app window on a Mac has no fullscreen for page elements: there the element fills the window instead, in the top layer
+// (a popover), because a container above it would keep position: fixed inside itself. Esc or the same button leaves it.
+window.fullView = el => {
+  if (document.fullscreenElement) return document.exitFullscreen();
+  if (el.matches('.fill-win')) { el.hidePopover(); return; }
+  if (document.fullscreenEnabled) return el.requestFullscreen().catch(() => fillWindow(el));
+  fillWindow(el);
+};
+function fillWindow(el) {
+  el.setAttribute('popover', 'manual'); el.classList.add('fill-win'); el.showPopover();
+  const esc = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); el.hidePopover(); } };
+  addEventListener('keydown', esc, true);
+  el.addEventListener('toggle', function off(e) {
+    if (e.newState !== 'closed') return;
+    el.removeEventListener('toggle', off); removeEventListener('keydown', esc, true);
+    el.classList.remove('fill-win'); el.removeAttribute('popover');
+  });
+}
 const player = (v, name) => `<div class="pl">
   <video preload="metadata" playsinline poster="${thumb(v)}" src="${v.url}"></video>
   <button class="pl-big" aria-label="Tocar ${esc(name)}">${PLAY}</button>
@@ -1440,7 +1465,7 @@ const player = (v, name) => `<div class="pl">
 document.addEventListener('click', e => {
   const pl = e.target.closest('.pl'), v = pl?.querySelector('video');
   if (!pl) return;
-  if (e.target.closest('.pl-fs')) return document.fullscreenElement ? document.exitFullscreen() : pl.requestFullscreen();
+  if (e.target.closest('.pl-fs')) return fullView(pl);
   if (e.target.closest('.pl-big, .pl-pp, video')) v.paused ? v.play().catch(() => {}) : v.pause();
 });
 document.addEventListener('input', e => {
