@@ -11,7 +11,9 @@ import config, pcsetup, support
 def check_version():
     with open(os.path.join(config.ROOT, "installer", "ShortsStudio.iss"), encoding="utf-8-sig") as f:
         assert re.search(r'#define AppVer "(.+)"', f.read())[1] == config.VERSION, "config.VERSION and the installer differ"
-    with patch.object(config, "VERSION", "1.4.0"):
+    support._latest.update(at=0, tag="v99.0.0")
+    assert support.new_version() == ""  # this fork never offers the original's releases
+    with patch.object(config, "VERSION", "1.4.0"), patch.object(config, "OWN_COPY", False):
         for tag, shown in (("v1.4.1", "1.4.1"), ("v1.10.0", "1.10.0"), ("v1.4.0", ""), ("v1.3.9", ""), ("nightly", ""), ("v2.0", "2.0.0")):
             support._latest.update(at=0)
             with patch("urllib.request.urlopen", return_value=io.BytesIO(json.dumps({"tag_name": tag}).encode())): assert support.new_version() == shown, tag

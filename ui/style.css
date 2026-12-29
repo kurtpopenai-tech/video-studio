@@ -1455,8 +1455,9 @@ details.panel:not([open]) { padding-block: 12px; }
 .setup-act { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; max-width: 55%; }
 .setup-act .nf-err { margin: 0; font-size: 12px; }
 .setup-run { color: var(--info); font-size: 13px; }
-.setup-key { display: flex; gap: 6px; }
-.setup-key input { width: 220px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 4px 8px; }
+:is(.setup-key, .finals-key:not([hidden])) { display: flex; gap: 6px; }
+.finals-key input { flex: 1; }
+:is(.setup-key, .finals-key) input { min-width: 220px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 4px 8px; }
 /* how to fix a red item: numbered steps, each with its own button */
 .howto { margin-top: 10px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--border); }
 .howto > p { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--text); }

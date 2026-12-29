@@ -1,6 +1,6 @@
 """Every HTTP path the UI calls: one function per path, in the GET, POST or SESSION table.
 """
-import config, episodes, analytics, channels, automation, sessions, pcsetup, support, system
+import config, episodes, analytics, channels, automation, sessions, pcsetup, support, system, finals
 import editor, youtube, providers
 import brands, gallery_packs, project, render, strips
 import hashlib, ipaddress, json, os, queue, re, shutil, subprocess, tempfile, threading, time, webbrowser
@@ -337,6 +337,10 @@ def post_engine_import(h):
 
 @route(POST, "/api/prefs")
 def post_prefs(h, body, c): return config.save_prefs(body)
+
+
+@route(POST, "/api/finals")
+def post_finals(h, body, c): return finals.choose(body)  # the folder where finished videos are also copied
 
 
 @route(POST, "/api/setup/fix")

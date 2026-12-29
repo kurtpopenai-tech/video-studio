@@ -21,6 +21,7 @@ config.VIDEOS, config.SKILLS, channels.EXPORTS, config.ENTREGAS = (os.path.join(
 youtube.FILE = os.path.join(T, "youtube.json")  # no YouTube login: nothing here reaches Google
 pcsetup.claude_login = lambda: (False, "")
 support._latest.update(at=time.time(), tag="v99.1.0")  # as if GitHub had just answered
+config.OWN_COPY = False  # the notice itself still works
 support._prices.update(at=time.time(), sales={"prices": {"bundle": "59"}})  # and the store
 opened = []; system.open_path = opened.append  # /api/open would open Explorer
 launched, probed = [], []  # codex, gemini and agy: never looked up, asked or opened for real (test_ai_accounts.py tests the module)
@@ -153,6 +154,7 @@ expect(200, "/api/open_app", {"pack": PACK})
 assert expect(200, "/api/opened_pack") == {"name": "new.ssengine"} and expect(200, "/api/opened_pack?file=1") == "pack bytes"
 assert expect(200, "/api/opened_pack?file=1") == {"name": ""}  # handed over once
 expect(400, "/api/setup/key", {"name": "PATH", "value": "x"})
+assert expect(400, "/api/finals", {"folder": T + "/nope"})["error"] and expect(200, "/api/finals", {"folder": ""}) == {"finals": ""}
 expect(200, "/api/open", {}); assert opened == [config.ENTREGAS]
 expect(200, "/api/open", {**D, "which": "folder"}); assert opened[-1] == EP
 expect(404, "/api/reveal", {"p": os.path.join(EP, "nope.mp4")})

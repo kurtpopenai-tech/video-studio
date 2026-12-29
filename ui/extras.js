@@ -638,6 +638,7 @@ function setupHtml(s) {
       <ul class="setup-list">${s.tools.map(t => setupLine(t.ok, I18N.t(TOOL_L[t.id][0]), esc(toolDesc(t)), '',
         t.ok ? '' : howTo(s, { fix: t.fix, url: TOOL_L[t.id][3], hint: t.hint, label: TOOL_L[t.id][2] }), !setupNeeds(t))).join('')}</ul></section>
     ${setupAi()}
+    ${setupFinals()}
     ${s.channels.length ? `<h2 class="setup-h">${I18N.t('Por canal')}</h2><p class="setup-sub">${I18N.t('O que cada canal usa além do app: programas próprios e chaves de API.')}</p>` : ''}
     ${s.channels.map(c => `<details class="panel" data-ch="${esc(c.id)}"${chMiss(c) ? ' open' : ''}><summary><h3>${esc(c.name)}<span class="count ${chMiss(c) ? 'miss' : 'done'}">${I18N.t(chMiss(c) ? `${chMiss(c)} faltando` : 'Tudo certo')}</span></h3></summary><ul class="setup-list">
       ${c.programs.filter(p => !(p.ok && /^ff(mpeg|probe)(\.exe)?$/i.test(p.name))).map(p => setupLine(p.ok, esc(p.name), p.ok ? (p.at ? I18N.t(`Instalado em ${p.at}.`) : I18N.t('Instalado.')) : I18N.t('Este canal usa esse programa e ele não foi achado neste PC.'), '',
@@ -649,10 +650,28 @@ function setupHtml(s) {
     ${setupAbout()}
     <p class="nf-err setup-err" role="alert"></p></div>`;
 }
+// finished videos are also copied to a folder the user picks (finals.py)
+function setupFinals() {
+  const at = DATA.prefs.finals;
+  return `<section class="panel"><h3>${I18N.t('Vídeos prontos')}</h3><ul class="setup-list"><li><span class="setup-txt"><strong>${I18N.t('Pasta dos vídeos prontos')}</strong>
+    <small>${at ? `<b class="no-i18n">${esc(at)}</b>` : I18N.t('Nenhuma pasta escolhida: o vídeo pronto fica só na pasta do episódio, dentro do app.')}</small>
+    <small>${I18N.t('Quando um vídeo é entregue, o app também põe uma cópia aqui, numa pasta por canal e episódio.')}</small></span>
+    <span class="setup-act"><button class="small" data-finals="pick">${I18N.t(at ? 'Trocar pasta' : 'Escolher pasta')}</button>${at ? `<button class="ghost small" data-finals="off">${I18N.t('Parar de copiar')}</button>` : ''}</span></li></ul>
+    <form class="finals-key" id="finals-typed" hidden><input name="folder" autocomplete="off" aria-label="${esc(I18N.t('Pasta dos vídeos prontos'))}" placeholder="${esc(I18N.t('Cole o caminho da pasta'))}"><button class="primary small">${I18N.t('Salvar')}</button></form>
+    <p class="nf-err" id="finals-err" role="alert" hidden></p></section>`;
+}
+async function saveFinals(body) {
+  const r = await fetch('/api/finals', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
+  const a = r ? await r.json().catch(() => ({})) : {};
+  if (a.typed) { const f = $('#finals-typed'); f.hidden = false; f.elements.folder.focus(); return; }
+  if (!r?.ok) { const e = $('#finals-err'); e.hidden = false; e.textContent = I18N.t(a.error || 'Não deu certo.'); return; }
+  DATA.prefs.finals = a.finals; setupDraw();
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-finals]'); if (b) saveFinals(b.dataset.finals === 'pick' ? { pick: true } : { folder: '' }); });
 function setupAbout() {
   const v = window.NEW_VERSION;
   return `<section class="panel"><h3>${I18N.t('Sobre o app')}</h3><ul class="setup-list">
-    <li><span class="setup-txt"><strong>Video Studio ${esc(DATA.version)}</strong><small>${I18N.t(v ? `A versão ${v.version} já saiu. Instale por cima: seus canais e vídeos ficam.` : 'O app avisa quando sair uma versão nova.')}</small></span>
+    <li><span class="setup-txt"><strong>Video Studio ${esc(DATA.version)}</strong><small>${I18N.t(v ? `A versão ${v.version} já saiu. Instale por cima: seus canais e vídeos ficam.` : 'Esta é a sua própria versão. As atualizações do projeto original não chegam aqui.')}</small></span>
       ${v ? `<span class="setup-act"><a class="btn primary small" href="${esc(v.page)}" target="_blank" rel="noopener">${I18N.t('Baixar')}</a></span>` : ''}</li>
     <li><span class="setup-txt"><strong>${I18N.t('Precisa de ajuda?')}</strong><small>${I18N.t('Copie o diagnóstico e cole na sua mensagem. Ele tem versões, programas e últimos erros, sem chaves nem e-mail. Pode citar o nome de um episódio: leia antes de enviar.')}</small><small class="diag-note" role="status"></small></span>
       <span class="setup-act"><button class="small" data-go="diagnostic">${I18N.t('Copiar diagnóstico')}</button></span></li></ul></section>`;
@@ -692,6 +711,7 @@ $('#setup').addEventListener('click', async e => {
   if (b.dataset.unkey) { await post('/api/setup/key', { name: b.dataset.unkey, value: '' }); setupCheck(); }
 });
 $('#setup').addEventListener('submit', async e => {
+  if (e.target.id === 'finals-typed') { e.preventDefault(); return saveFinals({ folder: e.target.elements.folder.value }); }
   e.preventDefault();
   const f = e.target.closest('.setup-key'), v = f.v.value.trim(); if (!v) return;
   const r = await post('/api/setup/key', { name: f.dataset.key, value: v }).catch(() => null);

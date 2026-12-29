@@ -2,11 +2,12 @@
 
 It imports no module that reads it (episodes, sessions, routes...), so every one of them can.
 """
-import editor, system
+import editor, system, shutil
 import urllib.request
 import ipaddress, json, os, re
 
 VERSION = "1.4.1"  # the installer's AppVer says the same (test_support.py checks)
+OWN_COPY = True  # this fork has its own changes: never point to the original project's releases, which would replace them
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UI = os.path.join(ROOT, "ui")
 LOGS = os.path.join(ROOT, "logs")
@@ -65,6 +66,12 @@ def L(pt, en, es):
     return {"en": en, "es": es}.get(load_prefs().get("lang"), pt)
 
 
+def save_finals(folder):
+    """The folder where finished videos are also copied ("" = none): checked by finals.choose, never set through /api/prefs."""
+    p = {**load_prefs(), "finals": folder}
+    with open(PREFS, "w", encoding="utf-8") as f: json.dump(p, f, ensure_ascii=False)
+
+
 def save_prefs(body):
     """Merge the known keys only: lang (one of LANGS) and order (channel ids)."""
     p = load_prefs()
@@ -112,6 +119,32 @@ def read_user_channels():
     return user
 
 
+def follow_move():
+    """The user may move the app's folder: channels.json holds full paths, and Claude keeps each chat under its folder's path.
+    A channel whose old folder is gone and that sits in this videos/ points here again; its chats are copied, the old copies stay."""
+    try: user = read_user_channels()
+    except (OSError, ValueError): return
+    moved = {}
+    for c in user:
+        old = c.get("cwd") if isinstance(c, dict) else None
+        if not isinstance(old, str) or not old or os.path.isdir(old): continue
+        head, sep, tail = old.replace("\\", "/").rpartition("/videos/")
+        new = os.path.join(VIDEOS, *tail.split("/"))
+        if sep and tail and ".." not in tail.split("/") and os.path.isdir(new): c["cwd"] = new; moved[head] = ROOT
+    if not moved: return
+    try:
+        with open(CHJSON + ".new", "w", encoding="utf-8") as f: json.dump(user, f, ensure_ascii=False, indent=1)
+        os.replace(CHJSON + ".new", CHJSON)
+    except OSError: return
+    slug, root = lambda p: re.sub(r"[^A-Za-z0-9]", "-", p), os.path.join(os.path.dirname(SKILLS), "projects")
+    for old, new in moved.items():
+        for d in os.listdir(root) if os.path.isdir(root) else []:
+            to = os.path.join(root, slug(new) + d[len(slug(old)):])
+            if (d == slug(old) or d.startswith(slug(old) + "-")) and not os.path.exists(to):
+                try: shutil.copytree(os.path.join(root, d), to)
+                except OSError: pass  # that chat starts fresh; the videos are not affected
+
+
 def load_user_channels():
     """Add the app-made channels to CHANNELS: generic layout, root inside videos/."""
     try: user = read_user_channels()
@@ -125,6 +158,7 @@ def load_user_channels():
             CHANNELS.append(c); CH[c["id"]] = c
 
 
+follow_move()
 load_user_channels()
 
 # Stage gates common to every series (HANDOFF.md section 3). gate=True: the user approves.

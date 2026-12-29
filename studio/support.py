@@ -2,7 +2,7 @@
 and the .ssengine file opened with a double click.
 """
 import config, pcsetup, sessions, system
-import ctypes, getpass, json, logging, logging.handlers, os, platform, re, sys, threading, time, traceback, urllib.request
+import ctypes, getpass, json, logging, logging.handlers, os, platform, re, signal, subprocess, sys, threading, time, traceback, urllib.request
 
 # ---------- a new version ----------
 PROJECT = "https://github.com/GabrielVigioli/video-studio"
@@ -20,6 +20,7 @@ def numbers(version):
 def new_version():
     """The version on GitHub when it is newer than this one, or "". Asks at most every 6 h; offline it stays quiet.
     The request carries nothing about the user or this PC."""
+    if config.OWN_COPY: return ""
     if time.time() - _latest["at"] > CHECK_EVERY:
         _latest["at"] = time.time()
         try:
@@ -145,6 +146,28 @@ def hand_to_running_app(port, path):
     try:
         with urllib.request.urlopen(ask, timeout=10) as r: return json.loads(r.read(4096)).get("app") == "Video Studio"
     except (OSError, ValueError, AttributeError): return False
+
+
+def close_frozen_app(port):
+    """Mac and Linux: a copy of this app, from this folder, that holds the port and no longer answers. Ends it; True when the port is free.
+    Never another program: its command and its folder must be this app's."""
+    if system.PLATFORM == "win32": return False
+    def out(*a):
+        try: return subprocess.run(a, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10).stdout
+        except (OSError, subprocess.SubprocessError): return ""
+    holders = lambda: [int(p) for p in out("lsof", "-ti", f"tcp:{port}", "-sTCP:LISTEN").split() if p.isdigit()]
+    pids = holders()
+    for pid in pids:
+        cwd = next((ln[1:] for ln in out("lsof", "-a", "-p", str(pid), "-d", "cwd", "-Fn").splitlines() if ln.startswith("n")), "")
+        if "app.py" not in out("ps", "-o", "command=", "-p", str(pid)) or os.path.realpath(cwd or "/") != os.path.realpath(config.ROOT): return False
+    for sig in (signal.SIGTERM, signal.SIGKILL):  # a stopped process ignores the first
+        for pid in pids:
+            try: os.kill(pid, sig)
+            except OSError: pass
+        for _ in range(12):
+            if not holders(): return bool(pids)
+            time.sleep(0.25)
+    return False
 
 
 def show_window():

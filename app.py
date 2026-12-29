@@ -185,17 +185,24 @@ def main():
     # a double-clicked pack starts the app in the pack's folder (Downloads), and Windows looks there first for ffmpeg, claude and python modules
     os.chdir(config.ROOT)
     class Srv(ThreadingHTTPServer):
-        allow_reuse_address = False  # on Windows SO_REUSEADDR let a second server share the port and the window showed it
+        # on Windows SO_REUSEADDR let a second server share the port and the window showed it. Elsewhere it only skips the wait after closing:
+        # without it, opening the app again within a minute said "already open"
+        allow_reuse_address = system.PLATFORM != "win32"
         def handle_error(self, request, client_address):  # the base class prints to a console the app does not have
             e = sys.exc_info()[1]
             if not isinstance(e, ConnectionError): support.log_error("request", e)  # the page closed or reloaded: not an error
-    try:
+    def listen():
         # Windows lets a 127.0.0.1 bind sit on top of a running copy's 0.0.0.0 one, so ask the port first
         try: socket.create_connection(("127.0.0.1", config.PORT), 0.5).close(); raise OSError("port in use")
         except (ConnectionError, TimeoutError): pass
-        srv = Srv(("0.0.0.0" if config.REMOTE else "127.0.0.1", config.PORT), Handler)
+        return Srv(("0.0.0.0" if config.REMOTE else "127.0.0.1", config.PORT), Handler)
+    try:
+        srv = listen()
     except OSError:
         if support.hand_to_running_app(config.PORT, pack): return  # a second click on the icon shows the open window
+        try: srv = listen() if support.close_frozen_app(config.PORT) else None
+        except OSError: srv = None
+    if not srv:
         system.alert("Video Studio", config.L(f"O Video Studio já está aberto, ou outro programa usa a porta {config.PORT}. Feche-o e abra o Video Studio de novo.",
                                               f"Video Studio is already open, or another program uses port {config.PORT}. Close it and open Video Studio again.",
                                               f"Video Studio ya está abierto, o otro programa usa el puerto {config.PORT}. Ciérralo y abre Video Studio de nuevo."))
@@ -217,6 +224,7 @@ def main():
         sys.exit(1)
     if pack: support.open_pack(pack)  # the page asks for it when it loads
     threading.Thread(target=automation.queue_loop, daemon=True).start()
+    import finals; threading.Thread(target=finals.loop, daemon=True).start()
     if any(c.get("kind") == "brand" for c in config.CHANNELS): routes_brand.music_pack()
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     threading.Thread(target=analytics.an_auto_loop, daemon=True).start()
@@ -231,10 +239,16 @@ def main():
         if system.PLATFORM == "win32":  # own taskbar group, so Windows shows the app icon instead of Python's
             import ctypes
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("GabrielVigioli.ShortsStudio")
+        if system.PLATFORM == "darwin":  # the menu bar and the Dock say Video Studio, not Python
+            try:
+                from Foundation import NSBundle
+                info = NSBundle.mainBundle().localizedInfoDictionary() or NSBundle.mainBundle().infoDictionary()
+                info["CFBundleName"] = "Video Studio"
+            except Exception as e: support.log_error("app name", e)
         webview.create_window("Video Studio", url, width=1560, height=940, min_size=(1100, 680),
                               background_color="#181b22", text_select=True)
         # not private: localStorage (open tabs, last channel and page) survives closing the app
-        try: webview.start(icon=os.path.join(config.UI, "icon.ico"), private_mode=False, storage_path=os.path.join(config.LOGS, "webview"))
+        try: webview.start(icon=os.path.join(config.UI, "icon.png" if system.PLATFORM == "darwin" else "icon.ico"), private_mode=False, storage_path=os.path.join(config.LOGS, "webview"))
         except Exception as e:  # Linux without a Qt/GTK web view: the browser shows the app instead of nothing at all
             print("app window:", e, file=sys.stderr); webbrowser.open(url); print("Video Studio:", url, "(Ctrl+C)")
             threading.Event().wait()
