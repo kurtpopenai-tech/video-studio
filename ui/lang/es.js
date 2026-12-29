@@ -493,6 +493,8 @@
 "Negado": "Denegado",
 "+ Frame atual": "+ Cuadro actual",
 "Ctrl+Enter salva · Esc cancela": "Ctrl+Enter guarda · Esc cancela",
+"Abrir a versão nova": "Abrir la versión nueva",
+"{} está pronto. Você está vendo {}.": "{} está listo. Estás viendo {}.",
 "Tela cheia": "Pantalla completa",
 "Tem uma pergunta para você.": "Hay una pregunta para ti.",
 "Tentativa {}": "Intento {}",

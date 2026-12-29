@@ -519,6 +519,8 @@
 "Negado": "Denied",
 "+ Frame atual": "+ Current frame",
 "Ctrl+Enter salva · Esc cancela": "Ctrl+Enter saves · Esc cancels",
+"Abrir a versão nova": "Open the new version",
+"{} está pronto. Você está vendo {}.": "{} is ready. You are watching {}.",
 "Tela cheia": "Full screen",
 "Tem uma pergunta para você.": "Has a question for you.",
 "Tema": "Topic",

@@ -120,6 +120,7 @@ window.Editor = (() => {
     video.src = E.tl.video.url;
     if (keepT) video.addEventListener('loadedmetadata', () => { video.currentTime = Math.min(keepT, dur()); }, { once: true });  // version switch keeps the playhead
     q('#ed-ver').innerHTML = E.tl.videos.map(v => `<option value="${esc(v.path)}"${v.path === E.tl.video.path ? ' selected' : ''}>${esc(v.name)}</option>`).join('');
+    q('#ed-newer').hidden = true;
     q('#ed-stale').hidden = !E.tl.stale;
     q('#ed-fq').hidden = !E.tl.commands?.includes('frame');
     E.iss = null; renderChecks();
@@ -1140,6 +1141,7 @@ window.Editor = (() => {
   document.querySelectorAll('#editor [data-k]').forEach(b => b.onclick = () => key(b.dataset.k));
   q('#ed-full').onclick = () => window.fullView(q('.ed-top'));
   q('#ed-ver').onchange = e => show(E.ch, E.slug, e.target.value);
+  q('#ed-newer button').onclick = () => show(E.ch, E.slug, q('#ed-newer').dataset.path);
   const split = q('#ed-split'), edEl = q('#editor');
   function tlHeight(h) {
     if (h == null) { edEl.style.removeProperty('--tlh'); try { localStorage.removeItem('ss.ed.tlh'); } catch {} return; }
@@ -1196,6 +1198,16 @@ window.Editor = (() => {
   return {
     show: (ch, slug) => show(ch, slug, E.want || null).finally(() => { E.want = null; }),
     open(path) { E.want = path; },
+    // the episode's videos, asked every few seconds by app.js: one that was not there when this version opened gets a line
+    // with a button. It never switches by itself: a note may be half written on the open version
+    newer(ch, slug, vids) {
+      const box = q('#ed-newer');
+      if (ch !== E.ch || slug !== E.slug || !E.tl) { box.hidden = true; return; }
+      const f = vids.filter(v => !E.tl.videos.some(x => x.path === v.path)).sort((a, b) => b.at - a.at)[0];
+      box.hidden = !f;
+      if (!f || box.dataset.path === f.path && box.firstElementChild.textContent) return;
+      box.dataset.path = f.path; box.firstElementChild.textContent = I18N.t('{} está pronto. Você está vendo {}.').replace('{}', f.name).replace('{}', E.tl.video.name);
+    },
     hide() { video.pause(); },
     seek(t) { video.currentTime = t; draw(); },
     state: E, live,
